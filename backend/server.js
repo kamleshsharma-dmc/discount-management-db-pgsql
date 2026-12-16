@@ -33,7 +33,9 @@ app.use(
       if (!origin || allowedOrigins.includes(origin) || isLocalOrigin) {
         callback(null, true);
       } else {
-        callback(new Error("Not allowed by CORS: " + origin));
+        const error = new Error("Not allowed by CORS: " + origin);
+        error.status = 403;
+        callback(error);
       }
     },
     allowedHeaders: ["Content-Type", "Authorization"],
@@ -45,7 +47,15 @@ app.use(
 app.use("/api/webhooks/shopify", shopifyWebhookRoutes);
 
 app.use(express.json());
-app.use(express.static("public"));
+
+// Backend sirf API server hai. App Shopify admin ke andar (frontend) se khulta hai.
+app.get("/", (req, res) =>
+  res.json({
+    ok: true,
+    service: "discount-manager-api",
+    message: "Open this app from Apps in your Shopify admin.",
+  })
+);
 
 // Render health check path: /health
 app.get("/health", (req, res) => res.json({ ok: true }));
@@ -62,6 +72,9 @@ app.use("/api/discount-creation", requireShopifySession, createDiscountRoutes);
 app.use("/api/influencer-reports", requireShopifySession, influencerReportRoutes);
 app.use("/api/collections", requireShopifySession, collectionRoutes);
 app.use("/api", requireShopifySession, discountRoutes);
+
+// Unknown routes
+app.use((req, res) => res.status(404).json({ error: "Not found" }));
 
 // Common error handler
 app.use((err, req, res, next) => {
